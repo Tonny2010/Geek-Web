@@ -1,0 +1,1044 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>⚡ Geek Web – O encontro dos geeks</title>
+
+    <!-- Ably SDK -->
+    <script src="https://cdn.ably.com/lib/ably.min-1.js"></script>
+
+    <!-- Firebase SDKs (Compat v10) -->
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
+
+    <style>
+        /* ====== Reset e Estilos Globais ====== */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', 'Courier New', monospace;
+            background: #0b0e14;
+            color: #d0d9e6;
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 1rem;
+            background-image: radial-gradient(circle at 20% 30%, #1a2a3a, #0b0e14 70%);
+        }
+        .app-container {
+            max-width: 1000px;
+            width: 100%;
+            background: rgba(12, 18, 28, 0.85);
+            backdrop-filter: blur(6px);
+            border-radius: 2rem;
+            padding: 1.8rem 2rem 2rem;
+            box-shadow: 0 0 40px rgba(0, 255, 255, 0.15), 0 0 80px rgba(0, 200, 255, 0.05);
+            border: 1px solid rgba(0, 255, 255, 0.15);
+        }
+
+        /* ====== Tela de Login / Cadastro ====== */
+        .login-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(5, 8, 14, 0.95);
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            padding: 1rem;
+        }
+        .login-card {
+            background: #141e2a;
+            border-radius: 2.5rem;
+            padding: 2.5rem 2rem;
+            max-width: 480px;
+            width: 100%;
+            border: 1px solid rgba(0, 255, 255, 0.15);
+            box-shadow: 0 0 80px rgba(0, 200, 255, 0.05);
+            text-align: center;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+        .login-card h1 {
+            font-size: 2.4rem;
+            margin-bottom: 0.3rem;
+            background: linear-gradient(135deg, #a0f0ff, #7a5cff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .login-card .sub {
+            color: #6a8a9a;
+            margin-bottom: 1.8rem;
+            font-size: 0.95rem;
+        }
+        .login-card input,
+        .login-card select {
+            width: 100%;
+            padding: 0.9rem 1.2rem;
+            border-radius: 60px;
+            border: 1px solid #2a4a5a;
+            background: #0b121c;
+            color: #d0d9e6;
+            font-size: 1rem;
+            outline: none;
+            transition: 0.3s;
+            margin-bottom: 0.8rem;
+            font-family: inherit;
+        }
+        .login-card input:focus {
+            border-color: #0ff;
+            box-shadow: 0 0 25px rgba(0, 255, 255, 0.05);
+        }
+        .login-card button {
+            width: 100%;
+            padding: 0.9rem;
+            border-radius: 60px;
+            border: none;
+            background: linear-gradient(135deg, #1a8a9a, #4a5ac0);
+            color: white;
+            font-weight: 700;
+            font-size: 1.1rem;
+            cursor: pointer;
+            transition: 0.25s;
+            box-shadow: 0 0 30px rgba(0, 200, 255, 0.1);
+            margin-bottom: 0.8rem;
+        }
+        .login-card button:hover {
+            transform: scale(1.02);
+            box-shadow: 0 0 50px rgba(0, 200, 255, 0.2);
+        }
+        .login-card .provider-btn {
+            background: #2a3a4a;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+        .login-card .provider-btn img {
+            width: 24px;
+            height: 24px;
+        }
+        .login-card .divider {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin: 1rem 0;
+            color: #4a6a7a;
+        }
+        .login-card .divider::before,
+        .login-card .divider::after {
+            content: '';
+            flex: 1;
+            height: 1px;
+            background: #2a4a5a;
+        }
+        .login-card .toggle-link {
+            color: #7ae0ff;
+            cursor: pointer;
+            text-decoration: underline;
+            font-size: 0.9rem;
+        }
+        .login-card .toggle-link:hover {
+            color: #a0f0ff;
+        }
+        .login-card .hint {
+            margin-top: 0.5rem;
+            font-size: 0.75rem;
+            color: #4a6a7a;
+        }
+        .login-card .error-msg {
+            color: #ff7b7b;
+            font-size: 0.85rem;
+            margin: 0.5rem 0;
+            min-height: 1.5rem;
+        }
+        .login-card .code-input-area {
+            display: flex;
+            gap: 0.5rem;
+        }
+        .login-card .code-input-area input {
+            flex: 1;
+        }
+        .login-card .code-input-area button {
+            flex: 0 0 auto;
+            width: auto;
+            padding: 0 1.5rem;
+        }
+
+        /* ====== Cabeçalho e Chat ====== */
+        .header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            margin-bottom: 1.8rem;
+            border-bottom: 1px dashed rgba(0, 255, 255, 0.2);
+            padding-bottom: 1rem;
+        }
+        .logo-area {
+            display: flex;
+            align-items: center;
+            gap: 0.8rem;
+        }
+        .logo-icon {
+            font-size: 2.6rem;
+            filter: drop-shadow(0 0 8px #0ff);
+        }
+        .logo-text {
+            font-size: 1.9rem;
+            font-weight: 700;
+            background: linear-gradient(135deg, #a0f0ff, #7a5cff);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .badge-online {
+            background: rgba(0, 255, 180, 0.15);
+            border: 1px solid #0ff;
+            border-radius: 40px;
+            padding: 0.3rem 1.2rem;
+            font-size: 0.8rem;
+            color: #8cf0ff;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .dot {
+            display: inline-block;
+            width: 10px;
+            height: 10px;
+            background: #0ff;
+            border-radius: 50%;
+            animation: pulse-dot 1.8s infinite;
+        }
+        @keyframes pulse-dot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.3; transform: scale(0.7); }
+        }
+        .user-area {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            background: rgba(255, 255, 255, 0.04);
+            padding: 0.3rem 1rem 0.3rem 1.5rem;
+            border-radius: 40px;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .user-name-display {
+            font-weight: 600;
+            color: #b0daff;
+        }
+        .user-name-display span {
+            color: #7ae0ff;
+        }
+        .btn-logout {
+            background: transparent;
+            border: none;
+            color: #ff7b7b;
+            font-size: 1.2rem;
+            cursor: pointer;
+            padding: 0.2rem 0.5rem;
+            transition: 0.2s;
+            border-radius: 20px;
+        }
+        .btn-logout:hover {
+            background: rgba(255, 80, 80, 0.15);
+            transform: scale(1.1);
+        }
+
+        .chat-box {
+            background: rgba(0, 0, 0, 0.35);
+            border-radius: 1.4rem;
+            padding: 1rem 1.2rem;
+            height: 400px;
+            overflow-y: auto;
+            margin-bottom: 1.2rem;
+            border: 1px solid rgba(0, 255, 255, 0.06);
+            box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.6);
+            scroll-behavior: smooth;
+        }
+        .chat-box::-webkit-scrollbar {
+            width: 6px;
+        }
+        .chat-box::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .chat-box::-webkit-scrollbar-thumb {
+            background: #1a3a4a;
+            border-radius: 10px;
+        }
+        .chat-box::-webkit-scrollbar-thumb:hover {
+            background: #2a5a6a;
+        }
+
+        .message {
+            display: flex;
+            flex-direction: column;
+            margin-bottom: 1rem;
+            animation: fadeInMsg 0.25s ease-out;
+        }
+        .message .meta {
+            display: flex;
+            align-items: baseline;
+            gap: 0.8rem;
+            font-size: 0.8rem;
+            color: #6a8a9a;
+            margin-bottom: 0.2rem;
+        }
+        .message .meta .username {
+            font-weight: 700;
+            color: #7ae0ff;
+        }
+        .message .meta .time {
+            font-size: 0.65rem;
+            opacity: 0.6;
+        }
+        .message .text {
+            background: rgba(20, 40, 60, 0.5);
+            padding: 0.5rem 1rem;
+            border-radius: 0 1rem 1rem 1rem;
+            border-left: 3px solid #0ff;
+            word-wrap: break-word;
+            line-height: 1.5;
+            color: #e0ecf5;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+        }
+        .message .text img {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 0.5rem;
+            margin-top: 0.3rem;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+        .message.self .text {
+            background: rgba(0, 200, 255, 0.08);
+            border-left-color: #a07cff;
+            border-radius: 1rem 0 1rem 1rem;
+        }
+        .message.self .meta .username {
+            color: #c8a0ff;
+        }
+        @keyframes fadeInMsg {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .input-area {
+            display: flex;
+            gap: 0.8rem;
+            align-items: center;
+            flex-wrap: wrap;
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 60px;
+            padding: 0.25rem 0.25rem 0.25rem 1.5rem;
+            border: 1px solid rgba(0, 255, 255, 0.1);
+            transition: 0.3s;
+        }
+        .input-area:focus-within {
+            border-color: #0ff;
+            box-shadow: 0 0 25px rgba(0, 255, 255, 0.05);
+        }
+        .input-area input[type="text"] {
+            flex: 1;
+            background: transparent;
+            border: none;
+            padding: 0.8rem 0;
+            font-size: 1rem;
+            color: #d0d9e6;
+            outline: none;
+            font-family: inherit;
+            min-width: 120px;
+        }
+        .input-area input::placeholder {
+            color: #4a6a7a;
+            font-style: italic;
+        }
+        .input-area .file-btn {
+            background: transparent;
+            border: none;
+            color: #7ae0ff;
+            font-size: 1.5rem;
+            cursor: pointer;
+            padding: 0 0.2rem;
+            transition: 0.2s;
+        }
+        .input-area .file-btn:hover {
+            transform: scale(1.1);
+            color: #a0f0ff;
+        }
+        .input-area .file-btn input {
+            display: none;
+        }
+        .input-area button.send-btn {
+            background: linear-gradient(135deg, #1a8a9a, #4a5ac0);
+            border: none;
+            color: white;
+            font-weight: 700;
+            padding: 0.7rem 1.8rem;
+            border-radius: 60px;
+            cursor: pointer;
+            font-size: 1rem;
+            transition: 0.25s;
+            box-shadow: 0 0 20px rgba(0, 200, 255, 0.15);
+            letter-spacing: 0.5px;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+        .input-area button.send-btn:hover {
+            transform: scale(1.04);
+            box-shadow: 0 0 30px rgba(0, 200, 255, 0.3);
+            background: linear-gradient(135deg, #2a9aaa, #5a6ad0);
+        }
+
+        .upload-progress {
+            width: 100%;
+            height: 4px;
+            background: #1a2a3a;
+            border-radius: 2px;
+            margin-top: 0.3rem;
+            display: none;
+        }
+        .upload-progress .bar {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #0ff, #a07cff);
+            border-radius: 2px;
+            transition: width 0.3s;
+        }
+
+        @media (max-width: 700px) {
+            .app-container { padding: 1rem; }
+            .header {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 0.8rem;
+            }
+            .logo-area { justify-content: center; }
+            .user-area { justify-content: center; padding: 0.3rem 0.8rem; }
+            .input-area {
+                background: transparent;
+                border: none;
+                padding: 0;
+                gap: 0.5rem;
+            }
+            .input-area input[type="text"] {
+                background: rgba(255,255,255,0.04);
+                border-radius: 60px;
+                padding: 0.8rem 1.2rem;
+                border: 1px solid rgba(0,255,255,0.08);
+                flex: 1 1 100%;
+            }
+            .input-area button.send-btn { flex: 1; justify-content: center; }
+            .chat-box { height: 280px; }
+            .login-card { padding: 1.5rem; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- ============================================================ -->
+    <!-- TELA DE LOGIN / CADASTRO                                      -->
+    <!-- ============================================================ -->
+    <div class="login-overlay" id="loginOverlay">
+        <div class="login-card" id="loginCard">
+            <h1>⚡ Geek Web</h1>
+            <p class="sub">Conecte-se ao cérebro coletivo geek</p>
+
+            <div id="loginError" class="error-msg"></div>
+
+            <!-- Formulário de Login (padrão) -->
+            <div id="loginForm">
+                <input type="email" id="loginEmail" placeholder="Seu e-mail" />
+                <input type="password" id="loginPassword" placeholder="Senha" />
+                <button id="loginEmailBtn">Entrar com e-mail</button>
+                <div class="divider">ou</div>
+
+                <!-- Provedores sociais -->
+                <button class="provider-btn" id="loginGoogleBtn">
+                    <img src="https://img.icons8.com/color/24/000000/google-logo.png" /> Entrar com Google
+                </button>
+                <button class="provider-btn" id="loginFacebookBtn">
+                    <img src="https://img.icons8.com/color/24/000000/facebook.png" /> Entrar com Facebook
+                </button>
+                <button class="provider-btn" id="loginPhoneBtn" style="background:#1a3a4a;">
+                    📱 Entrar com Telefone (SMS)
+                </button>
+
+                <p style="margin-top:1.2rem; font-size:0.9rem;">
+                    Não tem conta?
+                    <span class="toggle-link" id="goToRegister">Cadastre-se</span>
+                </p>
+                <p class="hint">🌍 Todas as mensagens são públicas – seja legal!</p>
+            </div>
+
+            <!-- Formulário de Cadastro -->
+            <div id="registerForm" style="display:none;">
+                <input type="text" id="regName" placeholder="Seu nome (nickname)" />
+                <input type="email" id="regEmail" placeholder="E-mail" />
+                <input type="password" id="regPassword" placeholder="Senha (mínimo 6 caracteres)" />
+                <button id="registerBtn">Criar conta</button>
+
+                <!-- Cadastro com telefone (simplificado) -->
+                <div style="margin-top:1rem; border-top:1px solid #2a4a5a; padding-top:1rem;">
+                    <p style="color:#6a8a9a; font-size:0.9rem;">Ou cadastre-se com telefone</p>
+                    <div style="display:flex; gap:0.5rem;">
+                        <input type="tel" id="regPhone" placeholder="(DDD) 99999-9999" style="flex:1;" />
+                        <button id="sendCodeBtn" style="flex:0 0 auto; width:auto; padding:0 1.2rem; background:#2a4a5a;">Enviar código</button>
+                    </div>
+                    <div id="phoneCodeArea" style="display:none; margin-top:0.5rem;">
+                        <input type="text" id="phoneCode" placeholder="Código de 6 dígitos" />
+                        <button id="verifyCodeBtn" style="background:#1a8a9a;">Verificar e cadastrar</button>
+                    </div>
+                    <p class="hint" style="margin-top:0.3rem;">O código será exibido no console (simulação) ou enviado por SMS real se configurado.</p>
+                </div>
+
+                <p style="margin-top:1.2rem; font-size:0.9rem;">
+                    Já tem conta?
+                    <span class="toggle-link" id="goToLogin">Faça login</span>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- APP PRINCIPAL (CHAT)                                          -->
+    <!-- ============================================================ -->
+    <div class="app-container" id="appContainer" style="display:none;">
+        <header class="header">
+            <div class="logo-area">
+                <span class="logo-icon">🖖</span>
+                <span class="logo-text">Geek Web</span>
+            </div>
+            <div class="badge-online">
+                <span class="dot"></span> <span id="onlineCount">● 0</span> online
+            </div>
+            <div class="user-area">
+                <span class="user-name-display">👾 <span id="currentUser">—</span></span>
+                <button class="btn-logout" id="logoutBtn" title="Sair">⏻</button>
+            </div>
+        </header>
+
+        <div class="chat-box" id="chatBox"></div>
+
+        <!-- Barra de progresso de upload -->
+        <div class="upload-progress" id="uploadProgress">
+            <div class="bar" id="uploadBar"></div>
+        </div>
+
+        <div class="input-area">
+            <input type="text" id="msgInput" placeholder="Digite sua teoria, ideia ou saudação..." maxlength="500" />
+            <label class="file-btn" title="Enviar imagem">
+                🖼️
+                <input type="file" id="fileInput" accept="image/*" />
+            </label>
+            <button class="send-btn" id="sendBtn">🚀 Enviar</button>
+        </div>
+    </div>
+
+    <!-- ============================================================ -->
+    <!-- JAVASCRIPT                                                   -->
+    <!-- ============================================================ -->
+    <script>
+        // ================================================================
+        //  1. CONFIGURAÇÕES
+        // ================================================================
+
+        // --- ABLY (SUBSTITUA PELA SUA CHAVE) ---
+        const ABLY_API_KEY = 'SEU_API_KEY_ABLY'; // Ex: 'xxxx.xxxx:xxxx'
+        const CHANNEL_NAME = 'geek-web-global';
+
+        // --- FIREBASE (já configurado com suas credenciais) ---
+        const firebaseConfig = {
+            apiKey: "AIzaSyBkomRuZrsw7e5lwyccpccmD-B7uv9LWts",
+            authDomain: "geek-web-b38e5.firebaseapp.com",
+            projectId: "geek-web-b38e5",
+            storageBucket: "geek-web-b38e5.firebasestorage.app",
+            messagingSenderId: "332888672568",
+            appId: "1:332888672568:web:3987df122489dc0579d9cd",
+            measurementId: "G-RZMDWMPDCH"
+        };
+
+        // --- Facebook (opcional) ---
+        const FACEBOOK_APP_ID = ''; // Se quiser usar login com Facebook, coloque o App ID aqui
+
+        // ================================================================
+        //  2. INICIALIZAÇÃO FIREBASE
+        // ================================================================
+        firebase.initializeApp(firebaseConfig);
+        const auth = firebase.auth();
+        const storage = firebase.storage();
+
+        // ================================================================
+        //  3. ESTADO GLOBAL
+        // ================================================================
+        let ably = null;
+        let channel = null;
+        let myName = '';
+        let currentUser = null;
+
+        // DOM
+        const loginOverlay = document.getElementById('loginOverlay');
+        const appContainer = document.getElementById('appContainer');
+        const chatBox = document.getElementById('chatBox');
+        const msgInput = document.getElementById('msgInput');
+        const sendBtn = document.getElementById('sendBtn');
+        const logoutBtn = document.getElementById('logoutBtn');
+        const onlineCountSpan = document.getElementById('onlineCount');
+        const currentUserSpan = document.getElementById('currentUser');
+        const fileInput = document.getElementById('fileInput');
+        const uploadProgress = document.getElementById('uploadProgress');
+        const uploadBar = document.getElementById('uploadBar');
+
+        const loginEmail = document.getElementById('loginEmail');
+        const loginPassword = document.getElementById('loginPassword');
+        const loginEmailBtn = document.getElementById('loginEmailBtn');
+        const loginGoogleBtn = document.getElementById('loginGoogleBtn');
+        const loginFacebookBtn = document.getElementById('loginFacebookBtn');
+        const loginPhoneBtn = document.getElementById('loginPhoneBtn');
+        const goToRegister = document.getElementById('goToRegister');
+        const goToLogin = document.getElementById('goToLogin');
+        const loginForm = document.getElementById('loginForm');
+        const registerForm = document.getElementById('registerForm');
+        const regName = document.getElementById('regName');
+        const regEmail = document.getElementById('regEmail');
+        const regPassword = document.getElementById('regPassword');
+        const registerBtn = document.getElementById('registerBtn');
+        const regPhone = document.getElementById('regPhone');
+        const sendCodeBtn = document.getElementById('sendCodeBtn');
+        const phoneCodeArea = document.getElementById('phoneCodeArea');
+        const phoneCode = document.getElementById('phoneCode');
+        const verifyCodeBtn = document.getElementById('verifyCodeBtn');
+        const loginError = document.getElementById('loginError');
+
+        // ================================================================
+        //  4. FUNÇÕES AUXILIARES
+        // ================================================================
+        function formatTime(ts) {
+            return new Date(ts).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        // Adicionar mensagem no chat (com persistência local)
+        function addMessage(username, text, timestamp, isSelf = false, imageUrl = null) {
+            const key = `${username}|${text}|${timestamp}`;
+            if (!window._recentMessages) window._recentMessages = new Set();
+            if (window._recentMessages.has(key)) return;
+            window._recentMessages.add(key);
+            setTimeout(() => window._recentMessages.delete(key), 5000);
+
+            const msgDiv = document.createElement('div');
+            msgDiv.className = `message ${isSelf ? 'self' : ''}`;
+
+            const meta = document.createElement('div');
+            meta.className = 'meta';
+            meta.innerHTML = `
+                <span class="username">${escapeHtml(username)}</span>
+                <span class="time">${formatTime(timestamp)}</span>
+            `;
+
+            const textDiv = document.createElement('div');
+            textDiv.className = 'text';
+            if (imageUrl) {
+                textDiv.innerHTML = `${escapeHtml(text)}<br><img src="${escapeHtml(imageUrl)}" alt="imagem" loading="lazy" />`;
+            } else {
+                textDiv.textContent = text;
+            }
+
+            msgDiv.appendChild(meta);
+            msgDiv.appendChild(textDiv);
+            chatBox.appendChild(msgDiv);
+            chatBox.scrollTop = chatBox.scrollHeight;
+
+            // Salvar no localStorage (banco local)
+            saveMessageLocal(username, text, timestamp, isSelf, imageUrl);
+        }
+
+        function saveMessageLocal(username, text, timestamp, isSelf, imageUrl) {
+            const messages = JSON.parse(localStorage.getItem('geekweb_messages') || '[]');
+            messages.push({ username, text, timestamp, isSelf, imageUrl });
+            if (messages.length > 200) messages.splice(0, messages.length - 200);
+            localStorage.setItem('geekweb_messages', JSON.stringify(messages));
+        }
+
+        function loadLocalMessages() {
+            const messages = JSON.parse(localStorage.getItem('geekweb_messages') || '[]');
+            messages.forEach(msg => {
+                const key = `${msg.username}|${msg.text}|${msg.timestamp}`;
+                if (!window._recentMessages) window._recentMessages = new Set();
+                if (window._recentMessages.has(key)) return;
+                window._recentMessages.add(key);
+                setTimeout(() => window._recentMessages.delete(key), 5000);
+
+                const msgDiv = document.createElement('div');
+                msgDiv.className = `message ${msg.isSelf ? 'self' : ''}`;
+                const meta = document.createElement('div');
+                meta.className = 'meta';
+                meta.innerHTML = `
+                    <span class="username">${escapeHtml(msg.username)}</span>
+                    <span class="time">${formatTime(msg.timestamp)}</span>
+                `;
+                const textDiv = document.createElement('div');
+                textDiv.className = 'text';
+                if (msg.imageUrl) {
+                    textDiv.innerHTML = `${escapeHtml(msg.text)}<br><img src="${escapeHtml(msg.imageUrl)}" alt="imagem" loading="lazy" />`;
+                } else {
+                    textDiv.textContent = msg.text;
+                }
+                msgDiv.appendChild(meta);
+                msgDiv.appendChild(textDiv);
+                chatBox.appendChild(msgDiv);
+            });
+            chatBox.scrollTop = chatBox.scrollHeight;
+        }
+
+        // ================================================================
+        //  5. ABLY (CHAT EM TEMPO REAL)
+        // ================================================================
+        function initAbly(username) {
+            if (!ABLY_API_KEY || ABLY_API_KEY === 'SEU_API_KEY_ABLY') {
+                alert('⚠️ Configure sua chave do Ably no código.\nCrie uma conta grátis em ably.com');
+                return;
+            }
+            try {
+                ably = new Ably.Realtime(ABLY_API_KEY);
+                channel = ably.channels.get(CHANNEL_NAME);
+
+                channel.presence.enter(username, (err) => {
+                    if (err) console.error('Erro presença:', err);
+                });
+
+                channel.presence.get((err, members) => {
+                    if (!err) onlineCountSpan.textContent = `● ${members.length}`;
+                });
+                channel.presence.subscribe(() => {
+                    channel.presence.get((err, members) => {
+                        if (!err) onlineCountSpan.textContent = `● ${members.length}`;
+                    });
+                });
+
+                channel.subscribe('message', (msg) => {
+                    const data = msg.data;
+                    if (data && data.username && data.text !== undefined) {
+                        const isSelf = (data.username === myName);
+                        addMessage(data.username, data.text, data.timestamp || Date.now(), isSelf, data.imageUrl || null);
+                    }
+                });
+
+                console.log('✅ Conectado ao Ably como', username);
+            } catch (e) {
+                console.error('Erro Ably:', e);
+                alert('Falha no Ably. Verifique sua chave.');
+            }
+        }
+
+        // ================================================================
+        //  6. ENVIAR MENSAGEM (TEXTO OU IMAGEM)
+        // ================================================================
+        function sendMessage(text) {
+            if (!text.trim()) return;
+            if (!channel) {
+                alert('Ainda não conectado.');
+                return;
+            }
+            const payload = {
+                username: myName,
+                text: text.trim(),
+                timestamp: Date.now()
+            };
+            addMessage(myName, payload.text, payload.timestamp, true);
+            channel.publish('message', payload, (err) => {
+                if (err) console.error('Erro ao enviar:', err);
+            });
+        }
+
+        function uploadImage(file) {
+            if (!file) return;
+            if (!currentUser) {
+                alert('Usuário não autenticado.');
+                return;
+            }
+
+            uploadProgress.style.display = 'block';
+            uploadBar.style.width = '0%';
+
+            const path = `chat_images/${Date.now()}_${file.name}`;
+            const ref = storage.ref(path);
+            const task = ref.put(file);
+
+            task.on('state_changed',
+                (snapshot) => {
+                    const progress = (snapshot.bytesTransferred / snapshot.totalBytes) * 100;
+                    uploadBar.style.width = progress + '%';
+                },
+                (error) => {
+                    console.error('Upload falhou:', error);
+                    alert('Falha no upload da imagem.');
+                    uploadProgress.style.display = 'none';
+                },
+                () => {
+                    task.snapshot.ref.getDownloadURL().then((url) => {
+                        uploadProgress.style.display = 'none';
+                        const text = msgInput.value.trim() || '📸 Imagem';
+                        const payload = {
+                            username: myName,
+                            text: text,
+                            timestamp: Date.now(),
+                            imageUrl: url
+                        };
+                        addMessage(myName, payload.text, payload.timestamp, true, url);
+                        channel.publish('message', payload, (err) => {
+                            if (err) console.error('Erro ao enviar imagem:', err);
+                        });
+                        msgInput.value = '';
+                    }).catch(err => {
+                        console.error('Erro ao obter URL:', err);
+                        alert('Erro ao obter URL da imagem.');
+                        uploadProgress.style.display = 'none';
+                    });
+                }
+            );
+        }
+
+        // ================================================================
+        //  7. AUTENTICAÇÃO (FIREBASE)
+        // ================================================================
+
+        goToRegister.addEventListener('click', () => {
+            loginForm.style.display = 'none';
+            registerForm.style.display = 'block';
+            loginError.textContent = '';
+        });
+        goToLogin.addEventListener('click', () => {
+            loginForm.style.display = 'block';
+            registerForm.style.display = 'none';
+            loginError.textContent = '';
+        });
+
+        // --- Login com Email/Senha ---
+        loginEmailBtn.addEventListener('click', () => {
+            const email = loginEmail.value.trim();
+            const pass = loginPassword.value.trim();
+            if (!email || !pass) {
+                loginError.textContent = 'Preencha e-mail e senha.';
+                return;
+            }
+            auth.signInWithEmailAndPassword(email, pass)
+                .then(handleAuthSuccess)
+                .catch(err => loginError.textContent = err.message);
+        });
+
+        // --- Cadastro com Email/Senha ---
+        registerBtn.addEventListener('click', () => {
+            const name = regName.value.trim();
+            const email = regEmail.value.trim();
+            const pass = regPassword.value.trim();
+            if (!name || !email || pass.length < 6) {
+                loginError.textContent = 'Preencha todos os campos (senha ≥ 6 caracteres).';
+                return;
+            }
+            auth.createUserWithEmailAndPassword(email, pass)
+                .then((userCred) => {
+                    return userCred.user.updateProfile({ displayName: name });
+                })
+                .then(() => {
+                    auth.currentUser.reload().then(() => {
+                        handleAuthSuccess(auth.currentUser);
+                    });
+                })
+                .catch(err => loginError.textContent = err.message);
+        });
+
+        // --- Login com Google ---
+        loginGoogleBtn.addEventListener('click', () => {
+            const provider = new firebase.auth.GoogleAuthProvider();
+            auth.signInWithPopup(provider)
+                .then(handleAuthSuccess)
+                .catch(err => loginError.textContent = err.message);
+        });
+
+        // --- Login com Facebook ---
+        loginFacebookBtn.addEventListener('click', () => {
+            if (!FACEBOOK_APP_ID || FACEBOOK_APP_ID === '') {
+                loginError.textContent = 'Configure o Facebook App ID no código (opcional).';
+                return;
+            }
+            const provider = new firebase.auth.FacebookAuthProvider();
+            auth.signInWithPopup(provider)
+                .then(handleAuthSuccess)
+                .catch(err => loginError.textContent = err.message);
+        });
+
+        // --- Login com Telefone (SMS) ---
+        let phoneVerificationId = null;
+        let phoneNumber = '';
+
+        loginPhoneBtn.addEventListener('click', () => {
+            loginForm.style.display = 'none';
+            registerForm.style.display = 'block';
+            document.getElementById('regPhone').focus();
+            loginError.textContent = 'Insira seu número com DDD e clique em "Enviar código" para verificar.';
+        });
+
+        sendCodeBtn.addEventListener('click', () => {
+            const phone = regPhone.value.trim();
+            if (!phone) {
+                loginError.textContent = 'Digite o número de telefone com DDD.';
+                return;
+            }
+            let formatted = phone.replace(/\D/g, '');
+            if (formatted.length === 10) formatted = '55' + formatted;
+            else if (formatted.length === 11) formatted = '55' + formatted;
+            phoneNumber = '+' + formatted;
+
+            loginError.textContent = 'Enviando código...';
+            const appVerifier = new firebase.auth.RecaptchaVerifier('sendCodeBtn', {
+                size: 'invisible',
+                callback: () => {}
+            });
+            auth.signInWithPhoneNumber(phoneNumber, appVerifier)
+                .then((confirmationResult) => {
+                    phoneVerificationId = confirmationResult.verificationId;
+                    phoneCodeArea.style.display = 'flex';
+                    loginError.textContent = 'Código enviado! Digite os 6 dígitos.';
+                })
+                .catch(err => {
+                    console.error(err);
+                    loginError.textContent = 'Erro ao enviar SMS: ' + err.message;
+                });
+        });
+
+        verifyCodeBtn.addEventListener('click', () => {
+            const code = phoneCode.value.trim();
+            if (!code || code.length < 6) {
+                loginError.textContent = 'Digite o código de 6 dígitos.';
+                return;
+            }
+            if (!phoneVerificationId) {
+                loginError.textContent = 'Peça um novo código primeiro.';
+                return;
+            }
+            const cred = firebase.auth.PhoneAuthProvider.credential(phoneVerificationId, code);
+            auth.signInWithCredential(cred)
+                .then((userCred) => {
+                    const name = regName.value.trim() || 'Geek_' + phoneNumber.slice(-4);
+                    return userCred.user.updateProfile({ displayName: name });
+                })
+                .then(() => {
+                    auth.currentUser.reload().then(() => {
+                        handleAuthSuccess(auth.currentUser);
+                    });
+                })
+                .catch(err => loginError.textContent = 'Código inválido: ' + err.message);
+        });
+
+        // --- Função comum após autenticação bem-sucedida ---
+        function handleAuthSuccess(user) {
+            if (!user) return;
+            currentUser = user;
+            let displayName = user.displayName;
+            if (!displayName) {
+                if (user.email) displayName = user.email.split('@')[0];
+                else if (user.phoneNumber) displayName = 'User_' + user.phoneNumber.slice(-4);
+                else displayName = 'Geek';
+            }
+            myName = displayName;
+            currentUserSpan.textContent = myName;
+
+            loginOverlay.style.display = 'none';
+            appContainer.style.display = 'block';
+
+            loadLocalMessages();
+            initAbly(myName);
+            msgInput.focus();
+            loginError.textContent = '';
+        }
+
+        // --- Logout ---
+        logoutBtn.addEventListener('click', () => {
+            if (channel) {
+                channel.presence.leave();
+                channel.unsubscribe();
+                channel = null;
+            }
+            if (ably) {
+                ably.close();
+                ably = null;
+            }
+            auth.signOut().then(() => {
+                currentUser = null;
+                myName = '';
+                chatBox.innerHTML = '';
+                onlineCountSpan.textContent = '● 0';
+                appContainer.style.display = 'none';
+                loginOverlay.style.display = 'flex';
+                loginForm.style.display = 'block';
+                registerForm.style.display = 'none';
+                loginEmail.value = '';
+                loginPassword.value = '';
+                loginError.textContent = '';
+            });
+        });
+
+        // ================================================================
+        //  8. EVENTOS DO CHAT
+        // ================================================================
+
+        sendBtn.addEventListener('click', () => {
+            sendMessage(msgInput.value);
+            msgInput.value = '';
+            msgInput.focus();
+        });
+
+        msgInput.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                sendBtn.click();
+            }
+        });
+
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                if (!file.type.startsWith('image/')) {
+                    alert('Selecione uma imagem.');
+                    fileInput.value = '';
+                    return;
+                }
+                uploadImage(file);
+                fileInput.value = '';
+            }
+        });
+
+        // ================================================================
+        //  9. INÍCIO – Verifica se já está logado
+        // ================================================================
+
+        auth.onAuthStateChanged((user) => {
+            if (user) {
+                handleAuthSuccess(user);
+            } else {
+                loginOverlay.style.display = 'flex';
+                appContainer.style.display = 'none';
+                loginForm.style.display = 'block';
+                registerForm.style.display = 'none';
+                loginError.textContent = '';
+            }
+        });
+
+        console.log('🖖 Geek Web carregado! Configure a chave do Ably para começar.');
+    </script>
+</body>
+</html>
